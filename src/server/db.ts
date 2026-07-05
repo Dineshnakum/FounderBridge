@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { 
-  User, FounderProfile, InvestorProfile, Startup, Chat, Message, Notification, FundingStage 
+  User, FounderProfile, InvestorProfile, Startup, Chat, Message, Notification, FundingStage, Activity, SystemStats
 } from '../types';
 
 const DB_FILE = path.join(process.cwd(), 'db.json');
@@ -16,6 +16,7 @@ interface DatabaseSchema {
   chats: Chat[];
   messages: Message[];
   notifications: Notification[];
+  activities: Activity[];
 }
 
 const DEFAULT_DB: DatabaseSchema = {
@@ -236,6 +237,62 @@ const DEFAULT_DB: DatabaseSchema = {
       isRead: false,
       createdAt: new Date(Date.now() - 3600000).toISOString()
     }
+  ],
+  activities: [
+    {
+      id: "act-1",
+      type: "USER_REGISTER",
+      userId: "u-founder-1",
+      userName: "Sophia Vance",
+      userEmail: "founder1@orbit.com",
+      details: "Registered a new account as Founder",
+      createdAt: new Date(Date.now() - 40000000).toISOString()
+    },
+    {
+      id: "act-2",
+      type: "USER_REGISTER",
+      userId: "u-investor-1",
+      userName: "Elena Rostova",
+      userEmail: "investor1@apex.com",
+      details: "Registered a new account as Investor",
+      createdAt: new Date(Date.now() - 35000000).toISOString()
+    },
+    {
+      id: "act-3",
+      type: "STARTUP_REGISTER",
+      userId: "u-founder-1",
+      userName: "Sophia Vance",
+      userEmail: "founder1@orbit.com",
+      details: "Registered startup 'OrbitAerospace' targeting $3.5M Series Seed",
+      createdAt: new Date(Date.now() - 30000000).toISOString()
+    },
+    {
+      id: "act-4",
+      type: "BOOKMARK_TOGGLE",
+      userId: "u-investor-1",
+      userName: "Elena Rostova",
+      userEmail: "investor1@apex.com",
+      details: "Bookmarked startup 'OrbitAerospace' into watchlist",
+      createdAt: new Date(Date.now() - 25000000).toISOString()
+    },
+    {
+      id: "act-5",
+      type: "CHAT_INITIATED",
+      userId: "u-investor-1",
+      userName: "Elena Rostova",
+      userEmail: "investor1@apex.com",
+      details: "Opened deal terms briefing thread with OrbitAerospace",
+      createdAt: new Date(Date.now() - 20000000).toISOString()
+    },
+    {
+      id: "act-6",
+      type: "MESSAGE_SEND",
+      userId: "u-investor-1",
+      userName: "Elena Rostova",
+      userEmail: "investor1@apex.com",
+      details: "Sent pitch briefing message to Sophia Vance",
+      createdAt: new Date(Date.now() - 15000000).toISOString()
+    }
   ]
 };
 
@@ -262,6 +319,7 @@ class DatabaseManager {
         this.data.chats = this.data.chats || [];
         this.data.messages = this.data.messages || [];
         this.data.notifications = this.data.notifications || [];
+        this.data.activities = this.data.activities || [];
       } else {
         this.save();
       }
@@ -309,6 +367,7 @@ class DatabaseManager {
 
     this.data.users.push(newUser);
     this.data.passwords[userId] = passwordHash;
+    this.logActivity("USER_REGISTER", userId, `Registered as a new ${role.toLowerCase()} on the platform`);
 
     if (role === 'FOUNDER') {
       const founderProfile: FounderProfile = {
@@ -407,6 +466,7 @@ class DatabaseManager {
     };
 
     this.data.startups.push(newStartup);
+    this.logActivity("STARTUP_REGISTER", userId, `Registered startup '${newStartup.name}' targeting $${(newStartup.fundingGoal / 1e6).toFixed(1)}M in ${newStartup.industry}`);
     this.save();
     return newStartup;
   }
@@ -419,6 +479,7 @@ class DatabaseManager {
     if (startup.founderId !== userId) return null; // Unauthorised
 
     this.data.startups[idx] = { ...startup, ...updates } as Startup;
+    this.logActivity("STARTUP_UPDATE", userId, `Updated details of startup '${startup.name}'`);
     this.save();
     return this.data.startups[idx];
   }
@@ -428,9 +489,11 @@ class DatabaseManager {
     if (idx === -1) return false;
     if (this.data.startups[idx].founderId !== userId) return false;
 
+    const startupName = this.data.startups[idx].name;
     this.data.startups.splice(idx, 1);
     this.data.savedStartups = this.data.savedStartups.filter(ss => ss.startupId !== id);
     this.data.chats = this.data.chats.filter(c => c.startupId !== id);
+    this.logActivity("STARTUP_DELETE", userId, `Deleted startup profile '${startupName}'`);
     this.save();
     return true;
   }
@@ -484,10 +547,12 @@ class DatabaseManager {
     const idx = this.data.savedStartups.findIndex(ss => ss.investorId === investorId && ss.startupId === startupId);
     let saved = false;
 
+    const startupName = this.data.startups[sIdx].name;
     if (idx !== -1) {
       // Remove
       this.data.savedStartups.splice(idx, 1);
       this.data.startups[sIdx].interestCount = Math.max(0, (this.data.startups[sIdx].interestCount || 1) - 1);
+      this.logActivity("BOOKMARK_TOGGLE", investorId, `Removed startup '${startupName}' from bookmarks`);
     } else {
       // Add
       this.data.savedStartups.push({ investorId, startupId });
@@ -504,6 +569,7 @@ class DatabaseManager {
           `${investorUser.name} saved your startup ${this.data.startups[sIdx].name} to their list.`
         );
       }
+      this.logActivity("BOOKMARK_TOGGLE", investorId, `Bookmarked startup '${startupName}'`);
     }
 
     this.save();
@@ -590,6 +656,12 @@ class DatabaseManager {
 
     chat.lastMessageText = fileUrl ? `📎 File: ${fileName || "Attachment"}` : content;
     chat.lastMessageAt = newMessage.createdAt;
+    
+    this.logActivity(
+      "MESSAGE_SEND",
+      senderId,
+      `Sent ${fileUrl ? "attachment" : "message"} inside conversation regarding startup '${chat.startupName}'`
+    );
     chat.unreadCount = (chat.unreadCount || 0) + 1;
 
     // Send a notification to recipient
@@ -680,6 +752,174 @@ class DatabaseManager {
       fundingRaised: totalRaised,
       recentViewsHistory
     };
+  }
+
+  // --- Admin Methods ---
+  public logActivity(type: string, userId: string, details: string) {
+    const user = this.findUserById(userId);
+    const newAct: Activity = {
+      id: `act-${Math.random().toString(36).substring(2, 9)}`,
+      type,
+      userId,
+      userName: user ? user.name : "System",
+      userEmail: user ? user.email : "system@founderbridge.com",
+      details,
+      createdAt: new Date().toISOString()
+    };
+    this.data.activities = this.data.activities || [];
+    this.data.activities.unshift(newAct);
+    this.save();
+    return newAct;
+  }
+
+  public getActivities() {
+    this.data.activities = this.data.activities || [];
+    return this.data.activities;
+  }
+
+  public getSystemStats(): SystemStats {
+    const totalUsers = this.data.users.length;
+    const totalFounders = this.data.users.filter(u => u.role === 'FOUNDER').length;
+    const totalInvestors = this.data.users.filter(u => u.role === 'INVESTOR').length;
+    const totalAdmins = this.data.users.filter(u => u.role === 'ADMIN').length;
+    const totalStartups = this.data.startups.length;
+    
+    let totalFundingGoal = 0;
+    let totalFundingRaised = 0;
+    this.data.startups.forEach(s => {
+      totalFundingGoal += s.fundingGoal || 0;
+      totalFundingRaised += s.fundingRaised || 0;
+    });
+
+    const totalChats = this.data.chats.length;
+    const totalMessages = this.data.messages.length;
+
+    return {
+      totalUsers,
+      totalFounders,
+      totalInvestors,
+      totalAdmins,
+      totalStartups,
+      totalFundingGoal,
+      totalFundingRaised,
+      totalChats,
+      totalMessages
+    };
+  }
+
+  public updateUserRole(userId: string, newRole: 'FOUNDER' | 'INVESTOR' | 'ADMIN', operatorUserId: string) {
+    const uIdx = this.data.users.findIndex(u => u.id === userId);
+    if (uIdx === -1) return null;
+
+    const oldUser = this.data.users[uIdx];
+    const oldRole = oldUser.role;
+    oldUser.role = newRole;
+
+    // Ensure profiles exist
+    if (newRole === 'FOUNDER') {
+      const exists = this.data.founderProfiles.some(fp => fp.userId === userId);
+      if (!exists) {
+        this.data.founderProfiles.push({
+          id: `f-${Math.random().toString(36).substring(2, 9)}`,
+          userId: userId,
+          companyName: "",
+          bio: "",
+          linkedinUrl: "",
+          createdAt: new Date().toISOString()
+        });
+      }
+    } else if (newRole === 'INVESTOR') {
+      const exists = this.data.investorProfiles.some(ip => ip.userId === userId);
+      if (!exists) {
+        this.data.investorProfiles.push({
+          id: `i-${Math.random().toString(36).substring(2, 9)}`,
+          userId: userId,
+          companyName: "",
+          bio: "",
+          linkedinUrl: "",
+          investmentStagePref: [],
+          industriesPref: [],
+          minTicketSize: 0,
+          maxTicketSize: 0,
+          createdAt: new Date().toISOString()
+        });
+      }
+    }
+
+    this.logActivity(
+      "USER_ROLE_UPDATE",
+      operatorUserId,
+      `Updated role of user '${oldUser.name}' (${oldUser.email}) from ${oldRole} to ${newRole}`
+    );
+
+    this.save();
+    return oldUser;
+  }
+
+  public deleteUserByAdmin(userId: string, operatorUserId: string) {
+    const uIdx = this.data.users.findIndex(u => u.id === userId);
+    if (uIdx === -1) return false;
+
+    const userToDelete = this.data.users[uIdx];
+
+    // Delete user
+    this.data.users.splice(uIdx, 1);
+    delete this.data.passwords[userId];
+
+    // Delete profiles
+    this.data.founderProfiles = this.data.founderProfiles.filter(fp => fp.userId !== userId);
+    this.data.investorProfiles = this.data.investorProfiles.filter(ip => ip.userId !== userId);
+
+    // Delete startups and cleanup
+    const userStartups = this.data.startups.filter(s => s.founderId === userId);
+    userStartups.forEach(s => {
+      this.data.savedStartups = this.data.savedStartups.filter(ss => ss.startupId !== s.id);
+      this.data.chats = this.data.chats.filter(c => c.startupId !== s.id);
+    });
+    this.data.startups = this.data.startups.filter(s => s.founderId !== userId);
+
+    // Filter investor saved startups
+    this.data.savedStartups = this.data.savedStartups.filter(ss => ss.investorId !== userId);
+
+    // Chats cleanup
+    this.data.chats = this.data.chats.filter(c => c.founderId !== userId && c.investorId !== userId);
+    this.data.notifications = this.data.notifications.filter(n => n.userId !== userId);
+
+    this.logActivity(
+      "USER_DELETE",
+      operatorUserId,
+      `Permanently deleted user '${userToDelete.name}' (${userToDelete.email}) and purged all their platform assets`
+    );
+
+    this.save();
+    return true;
+  }
+
+  public getAllChatsAdmin() {
+    return this.data.chats;
+  }
+
+  public getMessagesAdmin(chatId: string) {
+    return this.data.messages.filter(m => m.chatId === chatId);
+  }
+
+  public deleteStartupByAdmin(startupId: string, adminUserId: string) {
+    const idx = this.data.startups.findIndex(st => st.id === startupId);
+    if (idx === -1) return false;
+    
+    const startup = this.data.startups[idx];
+    this.data.startups.splice(idx, 1);
+    this.data.savedStartups = this.data.savedStartups.filter(ss => ss.startupId !== startupId);
+    this.data.chats = this.data.chats.filter(c => c.startupId !== startupId);
+
+    this.logActivity(
+      "STARTUP_DELETE_ADMIN",
+      adminUserId,
+      `Admin deleted startup profile '${startup.name}' (${startup.industry})`
+    );
+
+    this.save();
+    return true;
   }
 }
 

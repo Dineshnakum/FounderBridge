@@ -3,14 +3,14 @@ import { Mail, Lock, User as UserIcon, Shield, Briefcase, ChevronRight } from 'l
 import { api, setAuthToken, setSavedUser } from '../lib/api';
 
 interface AuthViewProps {
-  initialRole?: 'FOUNDER' | 'INVESTOR';
+  initialRole?: 'FOUNDER' | 'INVESTOR' | 'ADMIN';
   onAuthSuccess: (user: any) => void;
   onBack: () => void;
 }
 
 export default function AuthView({ initialRole = 'FOUNDER', onAuthSuccess, onBack }: AuthViewProps) {
   const [isLogin, setIsLogin] = useState(true);
-  const [role, setRole] = useState<'FOUNDER' | 'INVESTOR'>(initialRole);
+  const [role, setRole] = useState<'FOUNDER' | 'INVESTOR' | 'ADMIN'>(initialRole);
   
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -96,26 +96,36 @@ export default function AuthView({ initialRole = 'FOUNDER', onAuthSuccess, onBac
           {/* User Role Selection (During Registration Only) */}
           {!isLogin && (
             <div className="space-y-2">
-              <label className="text-xs font-bold text-slate-300 uppercase tracking-wider block">Select Platform Role</label>
-              <div className="grid grid-cols-2 gap-3">
+              <label className="text-xs font-bold text-slate-350 uppercase tracking-wider block">Select Platform Role</label>
+              <div className="grid grid-cols-3 gap-2">
                 <button
                   type="button"
                   onClick={() => setRole('FOUNDER')}
-                  className={`p-3 rounded-xl border flex flex-col items-center gap-1.5 transition text-center cursor-pointer ${role === 'FOUNDER' ? 'border-indigo-500 bg-indigo-500/10 text-white' : 'border-white/10 bg-white/5 text-slate-450 hover:border-white/20'}`}
+                  className={`p-2.5 rounded-xl border flex flex-col items-center gap-1 transition text-center cursor-pointer ${role === 'FOUNDER' ? 'border-indigo-500 bg-indigo-500/10 text-white' : 'border-white/10 bg-white/5 text-slate-400 hover:border-white/20'}`}
                 >
                   <Briefcase className="w-4 h-4 text-indigo-400" />
-                  <span className="text-xs font-bold block">I am a Founder</span>
-                  <span className="text-[10px] text-slate-400 block">Looking for capital</span>
+                  <span className="text-[11px] font-bold block">Founder</span>
+                  <span className="text-[8px] text-slate-500 block leading-tight">Need Capital</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setRole('INVESTOR')}
-                  className={`p-3 rounded-xl border flex flex-col items-center gap-1.5 transition text-center cursor-pointer ${role === 'INVESTOR' ? 'border-indigo-500 bg-indigo-500/10 text-white' : 'border-white/10 bg-white/5 text-slate-450 hover:border-white/20'}`}
+                  className={`p-2.5 rounded-xl border flex flex-col items-center gap-1 transition text-center cursor-pointer ${role === 'INVESTOR' ? 'border-indigo-500 bg-indigo-500/10 text-white' : 'border-white/10 bg-white/5 text-slate-400 hover:border-white/20'}`}
                 >
-                  <Shield className="w-4 h-4 text-indigo-400" />
-                  <span className="text-xs font-bold block">I am an Investor</span>
-                  <span className="text-[10px] text-slate-400 block">Looking for deals</span>
+                  <Shield className="w-4 h-4 text-emerald-400" />
+                  <span className="text-[11px] font-bold block">Investor</span>
+                  <span className="text-[8px] text-slate-500 block leading-tight">Find Deals</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setRole('ADMIN')}
+                  className={`p-2.5 rounded-xl border flex flex-col items-center gap-1 transition text-center cursor-pointer ${role === 'ADMIN' ? 'border-purple-500 bg-purple-500/10 text-white' : 'border-white/10 bg-white/5 text-slate-400 hover:border-white/20'}`}
+                >
+                  <UserIcon className="w-4 h-4 text-purple-400" />
+                  <span className="text-[11px] font-bold block">Admin</span>
+                  <span className="text-[8px] text-slate-500 block leading-tight">Manage App</span>
                 </button>
               </div>
             </div>

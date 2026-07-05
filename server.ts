@@ -36,8 +36,8 @@ app.post('/api/auth/register', (req, res) => {
     return res.status(400).json({ error: 'Please provide email, password, name, and role' });
   }
   
-  if (role !== 'FOUNDER' && role !== 'INVESTOR') {
-    return res.status(400).json({ error: 'Role must be either FOUNDER or INVESTOR' });
+  if (role !== 'FOUNDER' && role !== 'INVESTOR' && role !== 'ADMIN') {
+    return res.status(400).json({ error: 'Role must be either FOUNDER, INVESTOR, or ADMIN' });
   }
 
   // Simple clean mock hash (represented as string prefix for easy checking)
@@ -87,6 +87,8 @@ app.post('/api/auth/login', (req, res) => {
     role: user.role,
     name: user.name
   });
+
+  db.logActivity('USER_LOGIN', user.id, 'Logged into the platform');
 
   res.json({
     user,
@@ -417,6 +419,81 @@ app.post('/api/upload', requireAuth, (req: any, res) => {
     fileUrl: simulatedUrl,
     fileName: fileName
   });
+});
+
+
+// ==========================================
+// SUPER ADMIN ENDPOINTS
+// ==========================================
+
+function requireAdmin(req: any, res: any, next: any) {
+  if (!req.user || req.user.role !== 'ADMIN') {
+    return res.status(403).json({ error: 'Access denied: Super Admin privileges required' });
+  }
+  next();
+}
+
+// Get all system activity logs
+app.get('/api/admin/activities', requireAuth, requireAdmin, (req, res) => {
+  const list = db.getActivities();
+  res.json(list);
+});
+
+// Get global system-wide metrics/stats
+app.get('/api/admin/stats', requireAuth, requireAdmin, (req, res) => {
+  const stats = db.getSystemStats();
+  res.json(stats);
+});
+
+// Get all users in the system
+app.get('/api/admin/users', requireAuth, requireAdmin, (req, res) => {
+  const users = db.getUsers();
+  res.json(users);
+});
+
+// Update a user's role (including setting them to ADMIN)
+app.put('/api/admin/users/:id/role', requireAuth, requireAdmin, (req: any, res) => {
+  const { role } = req.body;
+  if (!role || (role !== 'FOUNDER' && role !== 'INVESTOR' && role !== 'ADMIN')) {
+    return res.status(400).json({ error: 'Invalid role. Must be FOUNDER, INVESTOR, or ADMIN' });
+  }
+
+  const updatedUser = db.updateUserRole(req.params.id, role, req.user.userId);
+  if (!updatedUser) {
+    return res.status(404).json({ error: 'User not found' });
+  }
+
+  res.json(updatedUser);
+});
+
+// Delete a user entirely from the system
+app.delete('/api/admin/users/:id', requireAuth, requireAdmin, (req: any, res) => {
+  const success = db.deleteUserByAdmin(req.params.id, req.user.userId);
+  if (!success) {
+    return res.status(404).json({ error: 'User not found' });
+  }
+  res.json({ success: true, message: 'User permanently purged from platform' });
+});
+
+// Get all chats across the entire system
+app.get('/api/admin/chats', requireAuth, requireAdmin, (req, res) => {
+  const chats = db.getAllChatsAdmin();
+  res.json(chats);
+});
+
+// Get messages for any chat on the platform
+app.get('/api/admin/chats/:id/messages', requireAuth, requireAdmin, (req, res) => {
+  const messages = db.getMessagesAdmin(req.params.id);
+  res.json(messages);
+});
+
+// Delete a startup by admin
+app.delete('/api/admin/startups/:id', requireAuth, requireAdmin, (req: any, res) => {
+  const success = db.deleteStartupByAdmin(req.params.id, req.user.userId);
+  if (!success) {
+    return res.status(404).json({ error: 'Startup not found' });
+  }
+  res.json({ success: true, message: 'Startup successfully removed' });
 });
 
 

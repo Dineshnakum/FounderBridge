@@ -102,6 +102,28 @@ export interface Notification {
   createdAt: string;
 }
 
+export interface Activity {
+  id: string;
+  type: string;
+  userId: string;
+  userName: string;
+  userEmail: string;
+  details: string;
+  createdAt: string;
+}
+
+export interface SystemStats {
+  totalUsers: number;
+  totalFounders: number;
+  totalInvestors: number;
+  totalAdmins: number;
+  totalStartups: number;
+  totalFundingGoal: number;
+  totalFundingRaised: number;
+  totalChats: number;
+  totalMessages: number;
+}
+
 export interface DashboardStats {
   views: number;
   bookmarkedCount: number;

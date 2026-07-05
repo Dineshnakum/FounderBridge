@@ -5,6 +5,7 @@ import AuthView from './components/AuthView';
 import FounderDashboard from './components/FounderDashboard';
 import InvestorDashboard from './components/InvestorDashboard';
 import ChatView from './components/ChatView';
+import SuperAdminDashboard from './components/SuperAdminDashboard';
 import { api, getSavedUser, setAuthToken, setSavedUser } from './lib/api';
 import { Notification } from './types';
 
@@ -134,8 +135,14 @@ export default function App() {
           <div className="flex items-center gap-3">
             
             {/* Role Badge Indicator */}
-            <span className={`hidden sm:inline-flex items-center gap-1 text-[10px] font-bold uppercase px-2.5 py-1 rounded-full border ${user.role === 'FOUNDER' ? 'bg-indigo-500/10 border-indigo-500/20 text-indigo-300' : 'bg-emerald-500/10 border-emerald-500/20 text-emerald-300'}`}>
-              {user.role === 'FOUNDER' ? <Briefcase className="w-3 h-3" /> : <Shield className="w-3 h-3" />}
+            <span className={`hidden sm:inline-flex items-center gap-1 text-[10px] font-bold uppercase px-2.5 py-1 rounded-full border ${
+              user.role === 'ADMIN' 
+                ? 'bg-purple-500/10 border-purple-500/20 text-purple-300' 
+                : user.role === 'FOUNDER' 
+                  ? 'bg-indigo-500/10 border-indigo-500/20 text-indigo-300' 
+                  : 'bg-emerald-500/10 border-emerald-500/20 text-emerald-300'
+            }`}>
+              {user.role === 'ADMIN' ? <Shield className="w-3 h-3" /> : user.role === 'FOUNDER' ? <Briefcase className="w-3 h-3" /> : <Sparkles className="w-3 h-3" />}
               {user.role}
             </span>
 
@@ -275,7 +282,11 @@ export default function App() {
               />
             ) : (
               // Dashboard views based on logged in user role
-              user.role === 'FOUNDER' ? (
+              user.role === 'ADMIN' ? (
+                <SuperAdminDashboard 
+                  user={user} 
+                />
+              ) : user.role === 'FOUNDER' ? (
                 <FounderDashboard 
                   user={user} 
                   onNavigateToChat={() => setView('chat')} 

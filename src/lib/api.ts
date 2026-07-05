@@ -106,5 +106,15 @@ export const api = {
 
   // Upload file simulation
   uploadFile: (fileName: string, fileType: string) => 
-    request('/api/upload', { method: 'POST', body: JSON.stringify({ fileName, fileType }) })
+    request('/api/upload', { method: 'POST', body: JSON.stringify({ fileName, fileType }) }),
+
+  // Super Admin APIs
+  getAdminActivities: () => request('/api/admin/activities'),
+  getAdminStats: () => request('/api/admin/stats'),
+  getAdminUsers: () => request('/api/admin/users'),
+  updateUserRole: (id: string, role: string) => request(`/api/admin/users/${id}/role`, { method: 'PUT', body: JSON.stringify({ role }) }),
+  deleteUserByAdmin: (id: string) => request(`/api/admin/users/${id}`, { method: 'DELETE' }),
+  getAdminChats: () => request('/api/admin/chats'),
+  getAdminChatMessages: (chatId: string) => request(`/api/admin/chats/${chatId}/messages`),
+  deleteStartupByAdmin: (id: string) => request(`/api/admin/startups/${id}`, { method: 'DELETE' })
 };
