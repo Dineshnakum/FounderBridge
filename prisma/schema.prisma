@@ -1,0 +1,166 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  FOUNDER
+  INVESTOR
+  ADMIN
+}
+
+enum FundingStage {
+  PRE_SEED
+  SEED
+  SERIES_A
+  SERIES_B
+  SERIES_C
+  LATE_STAGE
+}
+
+enum DocumentType {
+  PITCH_DECK
+  FINANCIALS
+  LEGAL
+  OTHER
+}
+
+model User {
+  id            String         @id @default(uuid())
+  email         String         @unique
+  passwordHash  String
+  name          String
+  role          Role
+  avatarUrl     String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  
+  // Relations
+  founderProfile  FounderProfile?
+  investorProfile InvestorProfile?
+  sentMessages    Message[]
+  notifications   Notification[]
+}
+
+model FounderProfile {
+  id             String   @id @default(uuid())
+  userId         String   @unique
+  bio            String?
+  companyName    String?
+  linkedinUrl    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  // Relations
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  startups       Startup[]
+}
+
+model InvestorProfile {
+  id                 String         @id @default(uuid())
+  userId             String         @unique
+  bio                String?
+  companyName        String?
+  linkedinUrl        String?
+  investmentStagePref FundingStage[] @default([])
+  industriesPref     String[]       @default([])
+  minTicketSize      Float?         @default(0)
+  maxTicketSize      Float?         @default(0)
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  // Relations
+  user               User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  savedStartups      SavedStartup[]
+}
+
+model Startup {
+  id                String       @id @default(uuid())
+  founderProfileId  String
+  name              String
+  tagline           String
+  description       String
+  industry          String
+  fundingStage      FundingStage
+  fundingGoal       Float
+  fundingRaised     Float        @default(0)
+  pitchDeckUrl      String?
+  pitchVideoUrl     String?
+  country           String
+  websiteUrl        String?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  // Relations
+  founder           FounderProfile @relation(fields: [founderProfileId], references: [id], onDelete: Cascade)
+  documents         Document[]
+  savedByInvestors  SavedStartup[]
+  chats             Chat[]
+}
+
+model SavedStartup {
+  id                String          @id @default(uuid())
+  investorProfileId String
+  startupId         String
+  createdAt         DateTime        @default(now())
+
+  // Relations
+  investor          InvestorProfile @relation(fields: [investorProfileId], references: [id], onDelete: Cascade)
+  startup           Startup         @relation(fields: [startupId], references: [id], onDelete: Cascade)
+
+  @@unique([investorProfileId, startupId])
+}
+
+model Chat {
+  id         String    @id @default(uuid())
+  startupId  String
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  // Relations
+  startup    Startup   @relation(fields: [startupId], references: [id], onDelete: Cascade)
+  messages   Message[]
+}
+
+model Message {
+  id        String   @id @default(uuid())
+  chatId    String
+  senderId  String
+  content   String
+  isRead    Boolean  @default(false)
+  fileUrl   String?
+  fileName  String?
+  createdAt DateTime @default(now())
+
+  // Relations
+  chat      Chat     @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  sender    User     @relation(fields: [senderId], references: [id], onDelete: Cascade)
+}
+
+model Document {
+  id        String       @id @default(uuid())
+  startupId String
+  name      String
+  type      DocumentType
+  fileUrl   String
+  createdAt DateTime     @default(now())
+
+  // Relations
+  startup   Startup      @relation(fields: [startupId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  title     String
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  // Relations
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}

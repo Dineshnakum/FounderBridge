@@ -1,0 +1,6 @@
+{
+  "name": "FounderBridge",
+  "description": "A premium platform connecting startup founders with investors, featuring startup discovery, pitching, interactive dashboards, and real-time messaging.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
